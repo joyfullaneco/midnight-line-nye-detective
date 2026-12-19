@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Midnight Line: Case 002 — Interactive Detective Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --espresso: #1E1815;
+    --charcoal: #2C2420;
+    --gold: #D4A039;
+    --gold-soft: #F3E5C3;
+    --crimson: #B81D24;
+    --ivory: #FAF3E3;
+    --paper: #FFFFFF;
+    --muted: #6B5E54;
+    --border: #DDD3C3;
+    --hl-yellow: #FEF08A;
+    --hl-green: #DCFCE7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Barlow Condensed', system-ui, sans-serif;
+    background: var(--ivory);
+    color: var(--espresso);
+    min-height: 100vh;
+    padding-bottom: 40px;
+  }
+  header {
+    background: var(--espresso);
+    color: var(--paper);
+    border-bottom: 3px solid var(--gold);
+    padding: 10px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .hdr-top {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; }
+  .brand h1 { font-family: 'Anton', sans-serif; font-size: 22px; letter-spacing: 0.5px; color: var(--paper); font-weight: 400; }
+  .brand span { background: var(--crimson); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.6px; }
+  .stats-row { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .stat-pill { background: var(--charcoal); border: 1px solid var(--gold); color: var(--gold-soft); padding: 3px 9px; border-radius: 999px; }
+  .stat-pill strong { color: var(--gold); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 10px 12px; }
+  .how-toggle { background: var(--paper); border: 1px solid var(--border); border-left: 4px solid var(--gold); border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; font-size: 15px; }
+  .how-toggle summary { cursor: pointer; font-weight: 700; color: var(--espresso); list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; font-size: 14px; color: var(--charcoal); }
+  .how-step { background: var(--ivory); border-radius: 5px; padding: 7px 9px; }
+  .how-step b { color: var(--crimson); }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .tab-btn { background: var(--paper); border: 1.5px solid var(--border); color: var(--espresso); font-family: 'Anton', sans-serif; font-size: 15px; letter-spacing: 0.4px; padding: 9px 6px; border-radius: 7px; cursor: pointer; }
+  .tab-btn.active { background: var(--espresso); color: var(--gold); border-color: var(--espresso); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .filter-bar { background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .search-row { display: flex; gap: 8px; }
+  .search-row input { flex: 1; padding: 9px 11px; border: 1.5px solid var(--border); border-radius: 6px; font-family: 'Barlow Condensed', sans-serif; font-size: 16px; background: var(--ivory); color: var(--espresso); }
+  .search-row input:focus { outline: none; border-color: var(--crimson); }
+  .select-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  @media (max-width: 600px) { .select-row { grid-template-columns: repeat(2, 1fr); } }
+  select, .btn-sm { padding: 7px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--ivory); color: var(--espresso); font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 600; }
+  .btn-sm { background: var(--crimson); color: #fff; border: none; cursor: pointer; padding: 8px 12px; }
+  .btn-sm.secondary { background: var(--charcoal); color: var(--gold-soft); }
+  .pager { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 15px; font-weight: 600; color: var(--muted); }
+  .pager-btns { display: flex; gap: 6px; }
+  .suspect-card { background: var(--paper); border: 1.5px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(30,24,21,0.06); }
+  .suspect-card.eliminated { opacity: 0.52; }
+  .suspect-card.eliminated .s-name { text-decoration: line-through; color: #b8a99a; }
+  .s-hdr { background: var(--espresso); color: #fff; padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .s-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .s-id { color: var(--gold); font-weight: 700; font-size: 16px; font-family: 'Courier Prime', monospace; }
+  .s-name { font-weight: 700; font-size: 17px; letter-spacing: 0.4px; }
+  .s-role { color: var(--gold-soft); font-size: 14px; }
+  .elim-btn { background: var(--crimson); color: #fff; border: none; border-radius: 5px; padding: 5px 10px; font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .suspect-card.eliminated .elim-btn { background: var(--gold); color: var(--espresso); }
+  .call-table { width: 100%; border-collapse: collapse; font-family: 'Courier Prime', monospace; font-size: 12.5px; }
+  .call-table th { background: var(--ivory); color: var(--muted); font-family: 'Barlow Condensed', sans-serif; font-size: 12px; text-align: left; padding: 4px 7px; border-bottom: 1px solid var(--border); }
+  .call-table td { padding: 5px 7px; border-bottom: 1px solid #f0e9dd; cursor: pointer; }
+  .call-table tr.hl-1 td { background: var(--hl-yellow) !important; }
+  .call-table tr.hl-2 td { background: var(--hl-green) !important; }
+  .conn-n { color: var(--crimson); font-weight: 700; }
+  .clue-card { background: var(--paper); border: 1px solid var(--border); border-radius: 7px; display: flex; margin-bottom: 8px; overflow: hidden; }
+  .clue-card.done { opacity: 0.65; }
+  .clue-num { background: var(--espresso); color: var(--gold); width: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Anton', sans-serif; font-size: 20px; flex-shrink: 0; }
+  .clue-num small { font-family: 'Barlow Condensed', sans-serif; font-size: 10px; color: var(--gold-soft); }
+  .clue-body { padding: 9px 12px; flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .clue-title { color: var(--crimson); font-weight: 700; font-size: 15px; text-transform: uppercase; }
+  .clue-text { font-size: 16px; color: var(--espresso); }
+  .clue-check { width: 22px; height: 22px; accent-color: var(--crimson); cursor: pointer; flex-shrink: 0; }
+  .cp-card { background: var(--paper); border: 2px solid var(--espresso); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .cp-badge { display: inline-block; background: var(--espresso); color: var(--gold); font-family: 'Anton', sans-serif; padding: 2px 10px; border-radius: 4px; font-size: 14px; margin-bottom: 6px; }
+  .solve-box { background: var(--paper); border: 2px solid var(--espresso); border-radius: 10px; padding: 16px; }
+  .solve-box h2 { font-family: 'Anton', sans-serif; font-size: 24px; margin-bottom: 6px; }
+  .solve-row { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+  .solve-row input { flex: 1; min-width: 180px; padding: 10px 12px; border: 1.5px solid var(--espresso); border-radius: 6px; font-size: 17px; font-family: 'Courier Prime', monospace; }
+  .solve-result { margin-top: 12px; padding: 12px; border-radius: 8px; font-size: 16px; display: none; }
+  .solve-result.ok { background: var(--hl-green); border: 1.5px solid #15803d; display: block; }
+  .solve-result.bad { background: #FEE2E2; border: 1.5px solid var(--crimson); display: block; }
+  .proof-box { margin-top: 10px; background: var(--ivory); border: 1px solid var(--gold); border-radius: 6px; padding: 10px; font-family: 'Courier Prime', monospace; font-size: 13px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hdr-top">
+    <div class="brand">
+      <h1>MIDNIGHT LINE</h1>
+      <span>CASE 002</span>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill">Remaining: <strong id="statRem">1,000</strong> / 1,000</div>
+      <div class="stat-pill">Clues: <strong id="statClues">0</strong> / 12</div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <details class="how-toggle">
+    <summary><span>How to Play in 3 Easy Steps (Tap to expand)</span><span style="color:var(--crimson)">+</span></summary>
+    <div class="how-steps">
+      <div class="how-step"><b>1. Read a Clue:</b> Open the <b>12 Clues</b> tab and follow Clue 01 through Clue 12 in order.</div>
+      <div class="how-step"><b>2. Filter &amp; Eliminate:</b> Use Search/Filters below, tap any call row to highlight (Yellow/Green), and tap <b>Cross Out</b> to eliminate suspects.</div>
+      <div class="how-step"><b>3. Check &amp; Solve:</b> Verify your count at <b>Checkpoints</b>, then enter the final suspect ID in <b>Solve</b>!</div>
+    </div>
+  </details>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="suspects">SUSPECTS</button>
+    <button class="tab-btn" data-tab="clues">12 CLUES</button>
+    <button class="tab-btn" data-tab="checkpoints">CHECKPOINTS</button>
+    <button class="tab-btn" data-tab="solve">SOLVE CASE</button>
+  </div>
+
+  <section id="panel-suspects" class="panel active">
+    <div class="filter-bar">
+      <div class="search-row">
+        <input id="q" type="text" placeholder="Search suspect ID, name, role, or contact (e.g. 0473, Front Desk)..." />
+        <button class="btn-sm secondary" id="btnResetFilters">Clear</button>
+      </div>
+      <div class="select-row">
+        <select id="fStatus">
+          <option value="remaining">Remaining Only</option>
+          <option value="all">All 1,000 Suspects</option>
+          <option value="eliminated">Eliminated Only</option>
+        </select>
+        <select id="fTower">
+          <option value="">Any Tower</option>
+          <option>Main Lodge</option>
+          <option>North Ridge</option>
+          <option>Pine Chalet</option>
+          <option>Summit View</option>
+          <option>East Wing</option>
+          <option>Gatehouse</option>
+        </select>
+        <select id="fDir">
+          <option value="">Any Direction</option>
+          <option value="Out">Has Outgoing (Out)</option>
+          <option value="In">Has Incoming (In)</option>
+        </select>
+        <select id="fConn">
+          <option value="">Any Connection</option>
+          <option value="N">Has Unconnected (N)</option>
+          <option value="Y">Has Connected (Y)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="pager">
+      <div id="matchCount">Showing 1-25 of 1,000 suspects</div>
+      <div class="pager-btns">
+        <button class="btn-sm secondary" id="prevPage">Prev</button>
+        <button class="btn-sm secondary" id="nextPage">Next</button>
+      </div>
+    </div>
+    <div id="suspectList"></div>
+  </section>
+
+  <section id="panel-clues" class="panel"><div id="clueList"></div></section>
+
+  <section id="panel-checkpoints" class="panel">
+    <div id="cpList"></div>
+    <div style="margin-top:12px;text-align:right;">
+      <button class="btn-sm secondary" id="btnResetAll">Reset All Progress</button>
+    </div>
+  </section>
+
+  <section id="panel-solve" class="panel">
+    <div class="solve-box">
+      <h2>SUBMIT YOUR FINAL ACCUSATION</h2>
+      <p style="font-size:16px;color:var(--charcoal);">Enter the 4-digit Suspect ID (e.g. <b>0473</b>) or full name of the killer at Blackwood Summit Lodge.</p>
+      <div class="solve-row">
+        <input id="accuseInput" type="text" placeholder="Enter Suspect ID or Full Name..." />
+        <button class="btn-sm" id="btnAccuse" style="font-size:16px;padding:10px 18px;">ACCUSE SUSPECT</button>
+      </div>
+      <div id="solveResult" class="solve-result"></div>
+    </div>
+  </section>
+</div>
+
+<script src="case_data_app.js"><\/script>
+<script>
+(function() {
+  var D = window.CASE_DATA;
+  var KEY_ELIM = "ml_case002_elim_v1";
+  var KEY_HL   = "ml_case002_hl_v1";
+  var KEY_CLUE = "ml_case002_clues_v1";
+
+  var elim = new Set(JSON.parse(localStorage.getItem(KEY_ELIM) || "[]"));
+  var hl   = JSON.parse(localStorage.getItem(KEY_HL) || "{}");
+  var doneClues = new Set(JSON.parse(localStorage.getItem(KEY_CLUE) || "[]"));
+  var page = 1;
+  var PER_PAGE = 25;
+
+  function save() {
+    localStorage.setItem(KEY_ELIM, JSON.stringify(Array.from(elim)));
+    localStorage.setItem(KEY_HL, JSON.stringify(hl));
+    localStorage.setItem(KEY_CLUE, JSON.stringify(Array.from(doneClues)));
+    updateStats();
+  }
+
+  function updateStats() {
+    var rem = D.suspects.length - elim.size;
+    document.getElementById("statRem").textContent = rem.toLocaleString();
+    document.getElementById("statClues").textContent = doneClues.size;
+  }
+
+  function getFiltered() {
+    var q = document.getElementById("q").value.trim().toLowerCase();
+    var st = document.getElementById("fStatus").value;
+    var tw = document.getElementById("fTower").value;
+    var dr = document.getElementById("fDir").value;
+    var cn = document.getElementById("fConn").value;
+
+    return D.suspects.filter(function(s) {
+      var isElim = elim.has(s.id);
+      if (st === "remaining" && isElim) return false;
+      if (st === "eliminated" && !isElim) return false;
+      if (tw && !s.calls.some(function(c){ return c[3] === tw; })) return false;
+      if (dr && !s.calls.some(function(c){ return c[1] === dr; })) return false;
+      if (cn && !s.calls.some(function(c){ return c[5] === cn; })) return false;
+      if (q) {
+        var hitBase = s.id.indexOf(q) !== -1 || s.name.toLowerCase().indexOf(q) !== -1 || s.role.toLowerCase().indexOf(q) !== -1;
+        var hitCall = s.calls.some(function(c){
+          return c[4].toLowerCase().indexOf(q) !== -1 || c[3].toLowerCase().indexOf(q) !== -1 || c[0].toLowerCase().indexOf(q) !== -1;
+        });
+        if (!hitBase && !hitCall) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderSuspects() {
+    var list = getFiltered();
+    var totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    if (page > totalPages) page = totalPages;
+    var start = (page - 1) * PER_PAGE;
+    var slice = list.slice(start, start + PER_PAGE);
+
+    document.getElementById("matchCount").textContent =
+      list.length === 0
+        ? "0 matching suspects"
+        : "Showing " + (start + 1) + "-" + (start + slice.length) + " of " + list.length.toLocaleString() + " suspects (Page " + page + "/" + totalPages + ")";
+    document.getElementById("prevPage").disabled = page <= 1;
+    document.getElementById("nextPage").disabled = page >= totalPages;
+
+    var html = slice.map(function(s) {
+      var isElim = elim.has(s.id);
+      var rows = s.calls.map(function(c, idx) {
+        var k = s.id + "_" + idx;
+        var h = hl[k] || 0;
+        var cls = h ? ("hl-" + h) : "";
+        return '<tr class="' + cls + '" data-hl="' + k + '">' +
+          '<td>' + c[0] + '</td><td>' + c[1] + '</td><td>' + c[2] + '</td><td>' + c[3] + '</td><td>' + c[4] + '</td>' +
+          '<td class="' + (c[5] === 'N' ? 'conn-n' : '') + '">' + c[5] + '</td></tr>';
+      }).join("");
+      return '<div class="suspect-card ' + (isElim ? 'eliminated' : '') + '">' +
+        '<div class="s-hdr">' +
+          '<div class="s-left">' +
+            '<span class="s-id">#' + s.id + '</span>' +
+            '<span class="s-name">' + s.name + '</span>' +
+            '<span class="s-role">&middot; ' + s.role + '</span>' +
+          '</div>' +
+          '<button class="elim-btn" data-elim="' + s.id + '">' + (isElim ? 'Restore' : 'Cross Out') + '</button>' +
+        '</div>' +
+        '<table class="call-table">' +
+          '<thead><tr><th>TIME</th><th>DIR</th><th>DUR</th><th>TOWER</th><th>CONTACT</th><th>CONN</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table></div>';
+    }).join("");
+    document.getElementById("suspectList").innerHTML = html;
+  }
+
+  function renderClues() {
+    var html = D.clues.map(function(c) {
+      var done = doneClues.has(c.num);
+      return '<div class="clue-card ' + (done ? 'done' : '') + '">' +
+        '<div class="clue-num"><small>CLUE</small>' + String(c.num).padStart(2, '0') + '</div>' +
+        '<div class="clue-body">' +
+          '<div><div class="clue-title">' + c.title + '</div><div class="clue-text">' + c.text + '</div></div>' +
+          '<input type="checkbox" class="clue-check" data-clue="' + c.num + '" ' + (done ? 'checked' : '') + ' />' +
+        '</div></div>';
+    }).join("");
+    document.getElementById("clueList").innerHTML = html;
+  }
+
+  function renderCheckpoints() {
+    var rem = D.suspects.length - elim.size;
+    var html = D.checkpoints.map(function(cp) {
+      var diff = rem - cp.expected;
+      var status = diff === 0 ? "EXACT MATCH!" : (Math.abs(diff) <= 5 ? "Very close!" : "Current remaining: " + rem.toLocaleString());
+      return '<div class="cp-card">' +
+        '<div class="cp-badge">CHECKPOINT ' + cp.num + ' &middot; AFTER CLUE ' + cp.after_clue + '</div>' +
+        '<div style="font-size:18px;font-weight:700;margin-bottom:4px;">Expected remaining suspects: <span style="color:var(--crimson)">' + cp.expected + '</span></div>' +
+        '<div style="font-size:15px;color:var(--charcoal);margin-bottom:6px;">' + cp.note + '</div>' +
+        '<div style="font-size:14px;font-weight:700;color:var(--muted);">Your status: ' + status + '</div>' +
+      '</div>';
+    }).join("");
+    document.getElementById("cpList").innerHTML = html;
+  }
+
+  document.querySelectorAll(".tab-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      document.querySelectorAll(".tab-btn").forEach(function(b){ b.classList.remove("active"); });
+      document.querySelectorAll(".panel").forEach(function(p){ p.classList.remove("active"); });
+      btn.classList.add("active");
+      document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      if (btn.dataset.tab === "checkpoints") renderCheckpoints();
+    });
+  });
+
+  ["q", "fStatus", "fTower", "fDir", "fConn"].forEach(function(id) {
+    document.getElementById(id).addEventListener("input", function(){ page = 1; renderSuspects(); });
+    document.getElementById(id).addEventListener("change", function(){ page = 1; renderSuspects(); });
+  });
+
+  document.getElementById("btnResetFilters").addEventListener("click", function() {
+    document.getElementById("q").value = "";
+    document.getElementById("fStatus").value = "remaining";
+    document.getElementById("fTower").value = "";
+    document.getElementById("fDir").value = "";
+    document.getElementById("fConn").value = "";
+    page = 1;
+    renderSuspects();
+  });
+
+  document.getElementById("prevPage").addEventListener("click", function(){ if (page > 1) { page--; renderSuspects(); window.scrollTo(0, 0); } });
+  document.getElementById("nextPage").addEventListener("click", function(){ page++; renderSuspects(); window.scrollTo(0, 0); });
+
+  document.getElementById("suspectList").addEventListener("click", function(e) {
+    var eb = e.target.closest("[data-elim]");
+    if (eb) {
+      var id = eb.dataset.elim;
+      if (elim.has(id)) elim.delete(id); else elim.add(id);
+      save(); renderSuspects(); return;
+    }
+    var tr = e.target.closest("tr[data-hl]");
+    if (tr) {
+      var k = tr.dataset.hl;
+      hl[k] = ((hl[k] || 0) + 1) % 3;
+      if (!hl[k]) delete hl[k];
+      save();
+      tr.className = hl[k] ? ("hl-" + hl[k]) : "";
+    }
+  });
+
+  document.getElementById("clueList").addEventListener("change", function(e) {
+    var cb = e.target.closest("[data-clue]");
+    if (cb) {
+      var n = Number(cb.dataset.clue);
+      if (cb.checked) doneClues.add(n); else doneClues.delete(n);
+      save(); renderClues();
+    }
+  });
+
+  document.getElementById("btnResetAll").addEventListener("click", function() {
+    if (!confirm("Reset all eliminated suspects, highlights, and clue checks?")) return;
+    elim.clear(); hl = {}; doneClues.clear();
+    save(); renderSuspects(); renderClues(); renderCheckpoints();
+  });
+
+  document.getElementById("btnAccuse").addEventListener("click", function() {
+    var raw = document.getElementById("accuseInput").value.trim().toUpperCase().replace(/^#/, "");
+    var res = document.getElementById("solveResult");
+    if (!raw) return;
+    var isCorrect = raw === D.killer.id || raw === D.killer.name.toUpperCase();
+    if (isCorrect) {
+      res.className = "solve-result ok";
+      res.innerHTML = '<strong>CASE SOLVED! YOU CAUGHT THE KILLER!</strong><br/>' +
+        '<b>#' + D.killer.id + ' ' + D.killer.name + '</b> (' + D.killer.role + ')<br/>' +
+        '<div class="proof-box"><b>Decisive Call:</b> ' + D.killer.key_call + '<br/><br/>' + D.killer.proof + '</div>';
+    } else {
+      res.className = "solve-result bad";
+      res.innerHTML = '<strong>Not quite, Detective!</strong> "' + raw + '" does not match all 12 clues. Check your surviving suspects against Checkpoints 1-4 and Clue 12 (the 11:35-11:55 PM Summit View outgoing unconnected call).';
+    }
+  });
+
+  updateStats();
+  renderSuspects();
+  renderClues();
+  renderCheckpoints();
+})();
+<\/script>
+</body>
+</html>
